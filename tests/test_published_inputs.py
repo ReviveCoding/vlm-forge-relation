@@ -30,3 +30,33 @@ class PublishedInputs(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "fingerprint"):
                     questions.resolve(key)
         self.assertEqual(questions.resolve("caller-item"), "caller-item")
+
+    def test_scorecard_rejects_a_call_moved_between_cohorts(self):
+        import verify_results as results
+        rows = results.load_rows("chartqa_scores.csv")
+        row = next(r for r in rows if r["cohort"] == "corrected_96" and r["called"] == "1")
+        row["called"] = "0"
+        report = json.loads((results.DATA / "summary.json").read_text())
+        with patch.object(results, "load_rows", return_value=rows):
+            with self.assertRaisesRegex(ValueError, "call assignment"):
+                results.chartqa(report)
+
+    def test_commands_work_outside_the_checkout(self):
+        import subprocess
+        root = Path(__file__).resolve().parents[1]
+        env = os.environ.copy()
+        env.pop("G3_ASSET_ROOT", None)
+        with tempfile.TemporaryDirectory() as root_dir:
+            def command(*args):
+                return subprocess.run([str(root / "g3"), *args], cwd=root_dir, env=env,
+                                      capture_output=True, text=True)
+            score = command("scorecards")
+            self.assertEqual(score.returncode, 0, score.stderr)
+            self.assertEqual(json.loads(score.stdout)["retention_fits"], 21)
+            plan = command("study", "p3", "plan", "--template")
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertIn(str(root / "assets"), plan.stdout)
+            env["G3_ASSET_ROOT"] = root_dir
+            unavailable = command("verify")
+            self.assertEqual(unavailable.returncode, 2)
+            self.assertIn("G3_ASSET_ROOT", unavailable.stderr)

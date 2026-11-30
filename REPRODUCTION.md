@@ -2,7 +2,7 @@
 
 ## Offline use
 
-The result tables, score verifier and synthetic preflight run without access to a model service. The CPU suite exercises routing, abstention, registration, checkpoint handling and statistical aggregation. Integration tests that need the original chart or reader files report a skip when those files are absent.
+Run `./g3 scorecards` to recompute all published counts from the CSV files. The equivalent Python entry point is `python3 scripts/verify_results.py`. The synthetic preflight exercises the study contracts offline. Use `./g3 --help` for the full command list. The CPU suite exercises routing, abstention, registration, checkpoint handling and statistical aggregation. Integration tests that need the original chart or reader files report a skip when those files are absent.
 
 ## Local research assets
 

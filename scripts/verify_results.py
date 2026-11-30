@@ -29,9 +29,14 @@ def binary(row, key):
 def chartqa(report):
     cohorts = defaultdict(list)
     splits = {}
+    routing = {}
     for row in load_rows("chartqa_scores.csv"):
         for key in ("called", "ocr_correct", "hybrid_correct", "qwen_correct"):
             row[key] = binary(row, key)
+        key = (row["id"], row["task"])
+        check(not (row["called"] and row["ocr_correct"]), "Blank OCR answer marked correct")
+        check(routing.setdefault(key, row["called"]) == row["called"],
+              "Archived call assignment differs between cohort definitions")
         source = "qwen_correct" if row["called"] else "ocr_correct"
         check(row["hybrid_correct"] == row[source], "Fallback score disagrees with routed method")
         check(row["split"] in ("test", "validation"), "Unknown split")
@@ -43,6 +48,7 @@ def chartqa(report):
     old_ids = {row["id"] for row in cohorts["archived_97"]}
     new_ids = {row["id"] for row in cohorts["corrected_96"]}
     check(new_ids < old_ids and len(old_ids - new_ids) == 1, "Cohort exclusion changed")
+    check(set(report["by_existing_split"]) == set(splits.values()), "Split summaries do not cover all rows")
     for split, expected in report["by_existing_split"].items():
         rows = [r for r in cohorts["corrected_96"] if r["split"] == split]
         check(score(rows) == expected, f"Corrected {split} scores differ")

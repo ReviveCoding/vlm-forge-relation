@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
+assets="${G3_ASSET_ROOT:-$root/assets}"
+export G3_ASSET_ROOT="$assets"
 case "${1:-}" in
   preflight|study|--help|-h)
     exec "${G3_STUDY_PYTHON:-${G3_CPU_PYTHON:-python3}}" -B "$root/scripts/study_cli.py" "$@"
     ;;
 esac
-assets="${G3_ASSET_ROOT:-$root/assets}"
-export G3_ASSET_ROOT="$assets"
 kit="$assets/reference_kit"
 cpu="$root/scripts/cpu-python"
 gpu="$root/scripts/gpu-python"
@@ -19,6 +19,18 @@ export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NU
 cmd="${1:-status}"
 if (($#)); then shift; fi
 case "$cmd" in
+  verify|prepare|cpu)
+    if [[ ! -f "$kit/reproduce.py" ]]; then
+      echo "G3 reference kit missing at $kit. Set G3_ASSET_ROOT to the restored assets. Run ./g3 scorecards to verify the bundled tables." >&2
+      exit 2
+    fi
+    ;;
+esac
+case "$cmd" in
+  scorecards)
+    if (( $# )); then echo 'Usage: ./g3 scorecards' >&2; exit 2; fi
+    exec "$cpu" "$root/scripts/verify_results.py"
+    ;;
   status)
     exec "$cpu" "$root/scripts/status.py"
     ;;
@@ -56,7 +68,7 @@ case "$cmd" in
     exec "$gpu" "$kit/gpu.py" "$stage" --work "$assets/work" --cpu-python "$cpu" "$@"
     ;;
   *)
-    echo 'Commands: status, prepare, verify, baseline, cpu, ocr-pilot, binding, gpu-check, gpu-smoke, gpu' >&2
+    echo 'Unknown command. Run ./g3 --help for available commands.' >&2
     exit 2
     ;;
 esac

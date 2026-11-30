@@ -25,7 +25,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-ci.txt
       - name: Verify published evidence
-        run: python scripts/verify_results.py
+        run: ./g3 scorecards
       - name: Check synthetic study contracts
         run: ./g3 preflight --package all --fixture
       - name: Install CPU test dependencies

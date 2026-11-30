@@ -13,14 +13,16 @@ On 43 previously examined publisher charts, rendering the publisher font raised 
 On Linux, use Python 3.11 or 3.12. The score verifier uses the standard library. It groups the released rows by chart ID and checks both answers, reconciles paired changes, and verifies the font permutations and the retention totals.
 
 ```bash
-python3 scripts/verify_results.py
+./g3 scorecards
 ./g3 status
 ./g3 preflight --package all --fixture
 ```
 
-The preflight uses synthetic inputs. For the CPU test suite, install the dependencies used by CI in a virtual environment.
+The preflight uses synthetic inputs. For the CPU test suite, create a virtual environment and install the versions used by CI.
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
 python -m pip install -r requirements-ci.txt
 PYTHONPATH=scripts:tests python -B -m unittest discover -s tests
@@ -28,9 +30,9 @@ PYTHONPATH=scripts:tests python -B -m unittest discover -s tests
 
 ## Study implementation
 
-- `scripts/study/reading.py` and `routing.py` implement OCR corrections, abstention and budgeted escalation.
-- `binding.py`, `learning.py` and `teacher.py` implement paired-chart objectives, checkpoint recovery, teacher allocation and retention comparisons.
-- `panels.py`, `final.py` and `statistics.py` implement independent-family evaluation, block resampling and cost summaries.
+- [OCR corrections and abstention](scripts/study/reading.py) feed the [budgeted routing policies](scripts/study/routing.py).
+- [Paired-chart objectives](scripts/study/binding.py), [student training and checkpoint recovery](scripts/study/learning.py), and [teacher allocation](scripts/study/teacher.py) support the learning experiments.
+- [Evaluation panels](scripts/study/panels.py), [independent evaluation](scripts/study/final.py), and [block resampling](scripts/study/statistics.py) implement the final comparisons.
 - `results/reference_v2/` contains outcome-level records. Images, model weights, free-text outputs and unopened evaluation material stay with their respective data holders.
 
 For running the research pipeline with locally restored assets, see the [runtime and data requirements](REPRODUCTION.md). The scorecards describe historical measured cohorts. The registered prospective publisher and independent-family studies have separate admission and evaluation criteria.

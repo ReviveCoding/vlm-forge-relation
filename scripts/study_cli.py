@@ -1,10 +1,10 @@
-"""G3 연구 CLI. 실험은 study ... --execute 명시 시에만 진입합니다."""
+"""Evaluate how chart readers select bars and identify their printed labels."""
 
 import argparse
 import json
 import os
 from pathlib import Path
-from study.core import CONFIG, Run, require, read, provenance, safe_output, digest
+from study.core import CONFIG, ROOT, Run, require, read, provenance, safe_output, digest
 from study import contracts
 from study.workflow import ACTIONS, Inputs, execute
 
@@ -13,25 +13,33 @@ def parser():
     p = argparse.ArgumentParser(
         prog="./g3",
         description=__doc__,
-        epilog="Legacy: status, baseline, prepare, verify, cpu, ocr-pilot, binding, gpu, gpu-check, gpu-smoke",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Offline commands\n"
+            "  scorecards    Verify all published results against the outcome tables.\n"
+            "  status        Print the corrected ChartQA cohort totals.\n\n"
+            "Commands with local assets\n"
+            "  prepare, verify, baseline, cpu, ocr-pilot, binding, gpu-check, gpu-smoke, gpu\n"
+            "  See REPRODUCTION.md for the required local resources."
+        ),
     )
     top = p.add_subparsers(dest="command", required=True)
-    dry = top.add_parser("preflight", help="합성 입력 전용 무실행 검증")
+    dry = top.add_parser("preflight", help="check the registered phases using synthetic fixtures")
     dry.add_argument("--package", type=str.lower, choices=["all", *ACTIONS], default="all")
     dry.add_argument("--fixture", action="store_true", required=True)
-    study = top.add_parser("study", help="연구 팩과 명시적 실행")
+    study = top.add_parser("study", help="inspect a study phase or execute a registered job")
     packages = study.add_subparsers(dest="package", required=True)
     for k, actions in ACTIONS.items():
         sub = packages.add_parser(k)
         sub.add_argument("action", choices=actions)
         sub.add_argument(
-            "--template", action="store_true", help="입력 파일을 열지 않고 JSON 실행 명세를 출력"
+            "--template", action="store_true", help="print a JSON job template without opening inputs"
         )
         sub.add_argument("--job", type=Path)
         sub.add_argument("--output", type=Path)
         sub.add_argument("--run")
         sub.add_argument(
-            "--asset-root", type=Path, default=os.environ.get("G3_ASSET_ROOT", "assets")
+            "--asset-root", type=Path, default=os.environ.get("G3_ASSET_ROOT", ROOT / "assets")
         )
         sub.add_argument("--execute", action="store_true")
     return p
