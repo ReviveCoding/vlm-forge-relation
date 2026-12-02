@@ -62,12 +62,27 @@ class Inputs:
         path = Path(spec["path"])
         import hashlib, json
 
-        payload = path.read_bytes()
-        require(hashlib.sha256(payload).hexdigest() == spec["sha256"], "input digest mismatch: " + name)
-        self.used[name] = spec["sha256"]
         if path.suffix == ".jsonl":
-            result = [json.loads(line) for line in payload.splitlines()]
+            from io import TextIOWrapper
+            from tempfile import SpooledTemporaryFile
+
+            with SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b") as snapshot:
+                sha = hashlib.sha256()
+                with path.open("rb") as source:
+                    while chunk := source.read(256 * 1024):
+                        sha.update(chunk)
+                        snapshot.write(chunk)
+                require(sha.hexdigest() == spec["sha256"], "input digest mismatch: " + name)
+                self.used[name] = spec["sha256"]
+                snapshot.seek(0)
+                # Match bytes.splitlines for LF, CRLF and CR while passing unchanged
+                # record bytes to json.loads for its per-record encoding detection.
+                with TextIOWrapper(snapshot, encoding="latin-1", newline=None) as records:
+                    result = [json.loads(line.removesuffix("\n").encode("latin-1")) for line in records]
         else:
+            payload = path.read_bytes()
+            require(hashlib.sha256(payload).hexdigest() == spec["sha256"], "input digest mismatch: " + name)
+            self.used[name] = spec["sha256"]
             result = json.loads(payload)
         for part in spec.get("key", []):
             result = result[part]
