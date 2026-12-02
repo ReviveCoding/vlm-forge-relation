@@ -586,6 +586,7 @@ def execute(package, action, cfg, inputs, run, asset, io=None):
         )
         result_rows = results["questions"]
         source = routing.inventory(rows)
+        non_companion_keys = set(plan["flags"]) | set(plan["mandatory"])
         for q in result_rows:
             raw = source[q["id"], q["task"]]
             q.update(
@@ -606,7 +607,7 @@ def execute(package, action, cfg, inputs, run, asset, io=None):
             q["companion"] = (
                 q["arm"] in ("paired", "paired_equal", "random_paired")
                 and q["called"]
-                and (q["id"], q["task"]) not in set(plan["flags"]) | set(plan["mandatory"])
+                and (q["id"], q["task"]) not in non_companion_keys
             )
             q["reader_status"] = raw["status"]
             q["route_reason"] = (
