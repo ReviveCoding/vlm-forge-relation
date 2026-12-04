@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from run_state import RunState, atomic_json
+from run_state import RunState, atomic_json, read_run_state
 from study.core import file_hash as digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +30,7 @@ ORDERED_SLOTS = tuple(itertools.permutations(range(4), 2))
 PERMUTATIONS = tuple(itertools.permutations(range(4)))
 COLORS = ("#32738a","#517db0","#429075","#ac6854")
 PREVIOUS_BINDING_SCRIPT = "478fa91bf538ad17100ae273ad14c3fdf4557b7e7fd185e549835e59eb7eeeea"
+PRE_JOURNAL_BINDING_SCRIPT = "c0853b45155f4b32c5bc73c5d87d7902a4ae90051f7e92186c309aea479c2c48"
 PASS2_BINDING_SCRIPT = "4c28c471929a7a26e3d6399d441f13c9c546bfabdca390468d2381d9cb550ae3"
 BINDING_PROTOCOL = "G3 E7 untrained native binding probe"
 
@@ -181,6 +182,7 @@ def main():
     mode.add_argument("--check",action="store_true")
     mode.add_argument("--run",metavar="NAME")
     parser.add_argument("--families",type=int,choices=(1,12),default=1)
+    parser.add_argument("--journal-state", action="store_true", help="Append case diagnostics with periodic snapshots.")
     args = parser.parse_args()
     inventory = list(cases(args.families))
     if not (len(inventory) == 96 * args.families and len({r["id"] for r in inventory}) == len(inventory)):
@@ -209,13 +211,13 @@ def main():
         published = (dest/"summary.json").exists()
         if published:
             diagnostic_path = dest/"run_state.json"
-            diagnostic = json.loads(diagnostic_path.read_text()) if diagnostic_path.is_file() else {}
+            diagnostic = read_run_state(diagnostic_path) if diagnostic_path.is_file() else {}
             if diagnostic.get("status") != "incomplete" or not (dest/"protocol.json").is_file():
                 raise FileExistsError("Completed or unrecognized run; choose a fresh name.")
             # Only finish publication. No logits will be generated or combined.
             stored = json.loads((dest/"protocol.json").read_text())
             if (stored.get("protocol") != BINDING_PROTOCOL or stored.get("families") != args.families
-                    or stored.get("script_sha256") not in (digest(Path(__file__)), PREVIOUS_BINDING_SCRIPT, PASS2_BINDING_SCRIPT)):
+                    or stored.get("script_sha256") not in (digest(Path(__file__)), PREVIOUS_BINDING_SCRIPT, PASS2_BINDING_SCRIPT, PRE_JOURNAL_BINDING_SCRIPT)):
                 raise ValueError("Unrecognized published binding protocol")
             finalize_published(dest, inventory, diagnostic)
             print(dest/"summary.json")
@@ -238,7 +240,7 @@ def main():
             raise ValueError("Run directory belongs to another experiment.")
         else:
             atomic_json(config_file,config)
-        state = RunState(dest/"run_state.json", [c["id"] for c in inventory])
+        state = RunState(dest/"run_state.json", [c["id"] for c in inventory], journal=args.journal_state)
         with state.running():
             pending = []
             for case in inventory:

@@ -192,6 +192,7 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true", help="Validate cohort, images, OCR executable and English data.")
     group.add_argument("--run", metavar="NAME", help="Run into a new results/e7/NAME directory.")
+    parser.add_argument("--journal-state", action="store_true", help="Append case diagnostics with periodic snapshots.")
     args = parser.parse_args()
     root = args.root.resolve()
     cases, version, model = plan(root)
@@ -217,7 +218,7 @@ def main():
                 "reference_sha256": REFERENCE_SHA256,
                 "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     atomic_json(destination / "protocol.json", protocol)
-    state = RunState(destination / "run_state.json", [pair[0]["split"] + "/" + pair[0]["id"] for _, pair in cases])
+    state = RunState(destination / "run_state.json", [pair[0]["split"] + "/" + pair[0]["id"] for _, pair in cases], journal=args.journal_state)
     with state.running():
         rows = []
         for index, (path, pair) in enumerate(cases):
