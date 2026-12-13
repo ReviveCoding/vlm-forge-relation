@@ -1,6 +1,6 @@
 """Four-choice retention is evaluated on its own corrected, pinned 118-question roster."""
 
-from .core import TASKS, ROOT, read, require, normalized, unique
+from .core import TASKS, ROOT, digest, read, require, normalized, unique
 from .adapters import image_file
 from .questions import resolve as resolve_question
 from .learning import install, checked_state, evaluation_identity
@@ -8,12 +8,25 @@ from .learning import install, checked_state, evaluation_identity
 
 def roster_digest(asset):
     from reference_v2 import SIGNED
-    from .core import digest
 
     manifest = read(asset / "work/reference/G3_E6/data/training_source/qwen_input.json")
     keys = sorted((i, task, sha) for i, sha, _ in manifest["ext"] if i != SIGNED for task in TASKS)
     require(len(keys) == len(set(keys)) == 118, "invalid historical retention roster")
     return digest(keys)
+
+
+def matches_roster(rows, registered_digest):
+    if not isinstance(rows, list) or len(rows) != 118:
+        return False
+    keys = []
+    for row in rows:
+        if not isinstance(row, dict):
+            return False
+        key = tuple(row.get(field) for field in ("id", "task", "image_sha"))
+        if not all(isinstance(value, str) for value in key):
+            return False
+        keys.append(key)
+    return digest(sorted(keys)) == registered_digest
 
 
 def inventory(asset):

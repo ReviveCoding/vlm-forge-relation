@@ -180,26 +180,45 @@ def objective(
     return loss
 
 
-def promote(seed_results):
-    if set(seed_results) != {"17", "37"}:
-        return False
+def promotion_decision(seed_results, read_roster):
+    from .retention import matches_roster
+
+    if not isinstance(seed_results, dict) or set(seed_results) != {"17", "37"}:
+        return dict(advance=False)
+    registered_digest = None
     for seed, r in seed_results.items():
-        if not (
+        if not isinstance(r, dict) or not (
             r.get("seed") == int(seed)
             and r.get("evidence_population")
             and r.get("candidate_checkpoint")
-            and r["heldout_paired_gain"] > 0
-            and r["retention_n"] == 118
-            and r["retention_gain"] >= 0
-            and r["changed_labels_gain"] > 0
+            and r.get("comparison_arms")
+            and r.get("heldout_paired_gain", 0) > 0
+            and r.get("retention_n") == 118
+            and r.get("changed_labels_gain", 0) > 0
         ):
-            return False
+            return dict(advance=False)
+        rows = r.get("retention")
+        if registered_digest is None:
+            registered_digest = read_roster()
+        if not matches_roster(rows, registered_digest):
+            return dict(advance=False, reason="retention_roster_unverified")
+        if not all(type(row.get(key)) is bool for row in rows for key in ("base", "candidate")):
+            return dict(advance=False, reason="retention_outcomes_unverified")
+        gain = sum(int(row["candidate"]) - int(row["base"]) for row in rows)
+        if type(r.get("retention_gain")) is not int or gain != r["retention_gain"]:
+            return dict(advance=False, reason="retention_gain_differs")
+        if gain < 0:
+            return dict(advance=False, reason="retention_loss")
     a, b = seed_results["17"], seed_results["37"]
-    return (
-        a["evidence_population"] == b["evidence_population"]
+    return dict(
+        advance=a["evidence_population"] == b["evidence_population"]
         and a["candidate_checkpoint"] != b["candidate_checkpoint"]
         and a["comparison_arms"] == b["comparison_arms"]
     )
+
+
+def promote(seed_results, registered_digest=None):
+    return promotion_decision(seed_results, lambda: registered_digest)["advance"]
 
 
 def condition_from_diagnostics(arm, familiar, held=None, decoder="slot_head"):

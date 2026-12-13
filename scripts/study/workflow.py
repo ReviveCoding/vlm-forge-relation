@@ -659,7 +659,7 @@ def execute(package, action, cfg, inputs, run, asset, io=None):
                 get("labels", "calibration"), cfg["scales"], cfg["bounds"], cfg["tuning_budget"]
             )
         if action == "evidence":
-            return validation.binding_gain(
+            result = validation.binding_gain(
                 dev("registry"),
                 dev("base_questions"),
                 dev("candidate_questions"),
@@ -668,9 +668,14 @@ def execute(package, action, cfg, inputs, run, asset, io=None):
                 cfg["decoders"],
                 cfg["seed"],
             )
+            require(
+                retention.matches_roster(result["retention"], io["retention_roster"](asset)),
+                "P4 evidence differs from the registered retention roster",
+            )
+            return result
         if action == "advance":
             seeds = dev("seeds") if "seeds" in inputs.refs else {k: dev("seed" + k) for k in ("17", "37")}
-            return dict(advance=binding.promote(seeds))
+            return binding.promotion_decision(seeds, lambda: io["retention_roster"](asset))
         if action == "diagnose":
             blind = get("images", "blind")
             key = get("scoring_key", "score")
