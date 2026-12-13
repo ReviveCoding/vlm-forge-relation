@@ -141,18 +141,25 @@ def reader_comparison(development, heldout, costs, alternatives):
             qs = [r for r in development["observations"] if r["arm"] in pair]
             competitors.append((paired(reg, qs, pair)["delta"], measured[arm]))
     reasons = []
+    if heldout is not None:
+        from .reading import fit_source, fit_aliases
+
+        # Renaming a source or re-encoding its pixels cannot create a new cohort.
+        try:
+            require(
+                fit_aliases([fit_source(r) for r in reg]).isdisjoint(
+                    fit_aliases([fit_source(r) for r in other])
+                ),
+                "evaluation source overlap",
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            reasons.append(str(exc))
     if "fitted" in all_arms:
-        from .reading import verify_correction, fit_source, fit_aliases
+        from .reading import verify_correction, fit_source
 
         try:
             receipt_id = verify_correction(development.get("correction"), reg)
             if heldout:
-                require(
-                    not fit_aliases([fit_source(r) for r in reg]).intersection(
-                        fit_aliases([fit_source(r) for r in heldout["registry"]])
-                    ),
-                    "evaluation source overlap",
-                )
                 verify_correction(development["correction"], heldout["registry"])
             for data in (development, heldout):
                 if not data:
@@ -572,7 +579,8 @@ def binding_gain(registry, base, candidate, ret_base, ret_candidate, arm, seed):
         "mismatched four-choice retention cohort",
     )
     events = [
-        dict(id=i, task=t, base=r0[i, t]["correct"], candidate=r1[i, t]["correct"]) for i, t in sorted(r0)
+        dict(id=i, task=t, image_sha=r0[i, t]["image_sha"], base=r0[i, t]["correct"], candidate=r1[i, t]["correct"])
+        for i, t in sorted(r0)
     ]
     return dict(
         seed=seed,

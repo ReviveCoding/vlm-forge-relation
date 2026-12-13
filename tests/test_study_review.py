@@ -143,7 +143,8 @@ class ReaderAndRouting(TestCase):
                 for a in [*arms, *alternatives]
             ]
             return dict(
-                registry=[dict(id=id_, group=group, parent=id_, role=role, image_sha=id_, views=[0])],
+                registry=[dict(id=id_, group=group, parent=id_, role=role, image_sha=id_,
+                               pixel_sha="rgb-" + id_, original_sha="file-" + id_, views=[0])],
                 arms=arms,
                 observations=qs,
             )
@@ -171,6 +172,24 @@ class ReaderAndRouting(TestCase):
         self.assertTrue(score(costs)["advance"])
         self.assertFalse(score(dict(costs, fixed=measured("fixed", 0.5)))["advance"])
         self.assertFalse(score({})["advance"])
+        source = held["registry"][0]
+        for alias in (
+            dict(image_sha="a"),
+            dict(pixel_sha="rgb-a"),
+            dict(original_sha="file-a"),
+            dict(initial_image_sha="file-a"),
+            dict(initial_pixel_sha="rgb-a"),
+            dict(siblings=["a"]),
+            dict(family_ids=["old"]),
+        ):
+            with self.subTest(alias=alias):
+                held["registry"][0] = dict(source, **alias)
+                result = score(costs)
+                self.assertFalse(result["advance"])
+                self.assertIn("evaluation source overlap", result["hold_reasons"])
+        held["registry"][0] = dict(source, pixel_sha=None)
+        self.assertFalse(score(costs)["advance"])
+        held["registry"][0] = source
         held["registry"][0]["group"] = "old"
         with self.assertRaisesRegex(ValueError, "overlap"):
             score(costs)
@@ -261,11 +280,51 @@ def binding_evidence(seed):
 
 
 class LearningEvidence(TestCase):
+    def test_p4_checks_the_registered_retention_rows_at_evidence_and_advance(self):
+        expected = core.digest(sorted((str(i), task, str(i)) for i in range(59) for task in core.TASKS))
+        io = dict(retention_roster=lambda asset: expected)
+
+        def evidence(seed, change=None):
+            registry, b, c, rb, rc, decoders, _ = binding_evidence(seed)
+            if change:
+                change(rb, rc)
+            inputs = Inputs(registry=registry, base_questions=b, candidate_questions=c,
+                            base_retention=rb, candidate_retention=list(reversed(rc)))
+            return workflow.execute("p4", "evidence", dict(seed=seed, decoders=decoders), inputs, None, None, io)
+
+        def advance(seeds):
+            return workflow.execute("p4", "advance", {}, Inputs(seeds=seeds), None, None, io)
+
+        seeds = {str(seed): evidence(seed) for seed in (17, 37)}
+        self.assertEqual(advance(seeds), {"advance": True})
+
+        def substitute_both(base, candidate):
+            for row in [*base, *candidate]:
+                if row["id"] == "0":
+                    row["image_sha"] = "different-image"
+
+        with self.assertRaisesRegex(ValueError, "registered retention roster"):
+            evidence(17, substitute_both)
+        rewrites = (
+            (lambda row: row.update(image_sha="different-image"), "retention_roster_unverified"),
+            (lambda row: row.pop("image_sha"), "retention_roster_unverified"),
+            (lambda row: row.update(candidate=1), "retention_outcomes_unverified"),
+            (lambda row: row.update(candidate=False), "retention_gain_differs"),
+        )
+        for change, reason in rewrites:
+            with self.subTest(reason=reason):
+                copy = deepcopy(seeds)
+                change(copy["37"]["retention"][0])
+                self.assertEqual(advance(copy), dict(advance=False, reason=reason))
+
     def test_seed_checkpoint_and_comparison_population(self):
         a, b = [validation.binding_gain(*binding_evidence(s)) for s in (17, 37)]
-        self.assertTrue(binding.promote({"17": a, "37": b}))
-        self.assertFalse(binding.promote({"17": a, "37": a}))
-        self.assertFalse(binding.promote({"17": a, "37": dict(b, evidence_population="other")}))
+        roster = core.digest(sorted((str(i), task, str(i)) for i in range(59) for task in core.TASKS))
+        self.assertFalse(binding.promote({"17": a, "37": b}))
+        self.assertFalse(binding.promote({"17": a, "37": dict(b, retention=[])}, roster))
+        self.assertTrue(binding.promote({"17": a, "37": b}, roster))
+        self.assertFalse(binding.promote({"17": a, "37": a}, roster))
+        self.assertFalse(binding.promote({"17": a, "37": dict(b, evidence_population="other")}, roster))
         for index, value in ((1, []), (6, 37)):
             args = binding_evidence(17)
             args[index] = value
@@ -390,7 +449,8 @@ class FinalGate(TestCase):
 class IntegratedComparisons(TestCase):
     def test_reader_job_uses_its_own_observations_and_durations(self):
         def cohort(i, role):
-            return [dict(id=i, parent=i, group=i, role=role, views=[0], image_sha=i, readable=True)]
+            return [dict(id=i, parent=i, group=i, role=role, views=[0], image_sha=i,
+                         pixel_sha="rgb-" + i, original_sha="file-" + i, readable=True)]
 
         def key(i):
             return [dict(id=i, task=t, view=0, image_sha=i, answer="A") for t in core.TASKS]
