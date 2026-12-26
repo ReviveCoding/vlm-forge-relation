@@ -16,27 +16,33 @@
 \setlength{\tabcolsep}{4.5pt}
 \raggedbottom
 \setlength{\emergencystretch}{3em}
-\newcommand{\sub}[1]{\par\medskip{\large\bfseries\sffamily\color{Ink}#1\par}\nobreak}
+\newcommand{\sub}[1]{\subsection{#1}}
 \newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{Teal}#1\par}\nobreak}
-\newcommand{\chaptertitle}[2]{\newpage\pdfbookmark[0]{#2}{part\thepage}\kicker{#1}\vspace{1pt}{\raggedright\color{Ink}\sffamily\fontsize{21}{24}\selectfont\bfseries #2\par}\vspace{5pt}}
+
 \newcommand{\mathline}[1]{\par\begingroup
 \setlength{\fboxsep}{9pt}\sbox0{$\displaystyle #1$}
 \colorbox{Mist}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][c]{\color{Ink}\ifdim\wd0>.92\linewidth\resizebox{.92\linewidth}{!}{\usebox0}\else\usebox0\fi}}\par\endgroup}
 \newcommand{\entry}[2]{\par\noindent\hangindent=2.7em\hangafter=1\makebox[2.7em][l]{\textsf{\bfseries\color{Muted}#1}}#2\par}
+\setcounter{secnumdepth}{1}
+\clubpenalty=7000\widowpenalty=7000\displaywidowpenalty=7000
 \makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-2.6ex plus -.6ex minus -.1ex}{.7ex}{\raggedright\color{Ink}\LARGE\sffamily\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-1.6ex plus -.2ex}{.2ex}{\raggedright\color{Teal}\large\sffamily\bfseries}}
 \def\ps@research{\def\@oddhead{\hbox to\textwidth{\color{Teal}\rule{15pt}{3pt}\hspace{7pt}\small\sffamily\bfseries RESEARCH\hfill\color{Muted}\footnotesize vlm-forge-relation}}
 \def\@oddfoot{\hbox to\textwidth{\sffamily\footnotesize\color{Muted}Jinwoo Bae\hfill Technical report\quad\textcolor{Teal}{\bfseries\thepage}}}
 \let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
 \makeatother
 \pagestyle{research}
 \begin{document}
+
+
 \color{Ink}
 \linespread{1.075}\selectfont
 
 
 \pdfbookmark[0]{Binding chart extrema to their printed labels}{opening}
 
-\kicker{01\quad RESEARCH QUESTION}
+\kicker{RESEARCH QUESTION}
 
 {\raggedright\fontsize{25}{28}\selectfont\sffamily\bfseries Binding chart extrema to their printed labels\par}
 
@@ -46,11 +52,11 @@
 
 A chart reader can locate the tallest bar and still return the wrong category. The study scores the maximum and minimum questions separately and then requires both to be correct on the same chart. A hybrid reader calls the vision-language model only when OCR returns a blank.
 
-\sub{Main finding}
+\textsf{\bfseries\color{Teal}Principal finding.}\enspace
 
 Two readers can finish the same number of charts correctly and still disagree in answer accuracy. Because each chart has two questions, the aggregate counts determine the number with exactly one correct answer.
 
-\sub{Unit-aware cohort}
+\section{Unit-aware cohort}
 
 The corrected ChartQA cohort contains 96 positive four-bar charts. The earlier cohort of 97 overlaps this set. The correction removes a signed-value chart and accounts for physical units in the annotations. Compare methods within the corrected cohort. Subtracting results between cohorts would mix reader performance with annotation changes.
 
@@ -65,11 +71,31 @@ OCR, blank routing and direct reading & Joint correctness within chart & 96 char
 \bottomrule
 \end{tabular}\par\endgroup
 
-\vfill{\small\sffamily\color{Muted}Source revision\quad\href{https://github.com/ReviveCoding/vlm-forge-relation/tree/ac650495463ccb1c131fd02f431869e975944c9a}{\texttt{ac650495463c}}\hfill Recorded evidence \enspace 2\quad Analysis \enspace 3\quad Audit \enspace 4\par}
+
 
 \normalsize
 
-\chaptertitle{02\quad EVIDENCE}{Experimental record}
+
+
+\section{Decomposing a chart-reading error}
+
+For a chart with four bars, let $\pi$ map each bar position to its printed category. A maximum question depends on a geometric index $i_+$ and an associated string $\pi(i_+)$. The minimum question similarly uses $i_-$. A reader that identifies both extreme bars can still miss both answers if its text assignment swaps their labels.
+
+\subsection{Coordinates, units and cohort changes}
+
+The scored reference excludes a chart with a signed value. For an all-positive chart with a common zero baseline and a monotone linear vertical scale, bar heights preserve the order of the represented quantities. Absolute length around a signed baseline can instead make a large negative value the longest bar. Convert values to the comparison unit before ordering. A thousand units and one unit labeled in thousands are equal under the data convention.
+
+For two marks with true heights $h_i>h_j$ and measurement errors bounded by $\epsilon$ pixels, observed order is guaranteed when $h_i-h_j>2\epsilon$. The worst case decreases the first height by $\epsilon$ and increases the second by the same amount. A tie at the boundary needs an explicit convention. The guarantee is about index selection and provides no protection against transcription error.
+
+\subsection{From independent letters to a joint assignment}
+
+For known alphabet $\mathcal A$ of four distinct categories and per-position scores $s_{ia}$, consider the constrained assignment
+
+\mathline{\max_X \sum_{i,a}s_{ia}X_{ia},\qquad \sum_aX_{ia}=1,\quad\sum_iX_{ia}=1,\quad X_{ia}\in\{0,1\}.}
+
+A binary matrix satisfying these constraints is a permutation matrix. Each row has one selected character and each column can appear once. Thus enumerating $4!=24$ permutations gives the exact maximizer for this controlled test. Independent maximization attains the same optimal score if its chosen characters are already distinct. If two rows require the same genuine label, the constraint excludes the truth. Alphabet membership must be established before assignment.
+
+\section{Results for the specified comparison}
 
 \begingroup 
 
@@ -100,7 +126,63 @@ A gain of 14 answers accompanied eight additional completely solved charts. Coun
 
 \endgroup
 
-\chaptertitle{03\quad ANALYSIS}{Recovering the number of partially correct charts}
+
+
+\section{Where the additional correct charts come from}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2514\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.14972\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.14972\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.14972\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.14972\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.14972\dimexpr\linewidth-45pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Font & \bfseries\color{Teal} Orders & \bfseries\color{Teal} Separate & \bfseries\color{Teal} Assigned & \bfseries\color{Teal} Repaired & \bfseries\color{Teal} Lost \\
+\midrule
+Sans & 24 & 24 & 24 & 0 & 0 \\
+Serif & 24 & 24 & 24 & 0 & 0 \\
+Liberation Mono & 24 & 11 & 24 & 13 & 0 \\
+NotoSans & 24 & 24 & 24 & 0 & 0 \\
+NotoSerif & 24 & 24 & 24 & 0 & 0 \\
+URWGothic-Book & 24 & 24 & 24 & 0 & 0 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+Each typeface contributes all 24 label permutations. The five unaffected fonts already give 120 jointly correct outcomes under independent reading. Liberation Mono accounts for all 13 corrections, increasing from 11 to 24. A mean over the 144 constructed charts weights the six fonts equally. Leaving the one affected font out gives no improvement. The 13 cases are not 13 independent demonstrations on new typography.
+
+\subsection{Publisher-specific typography}
+
+The 43 previously inspected publisher charts give 59 correct answers initially and 66 after matching the font. Nine answers improve and two deteriorate. At the chart level both questions become correct on six charts while two lose joint correctness, moving from 24 to 28. Counts of affected charts can be smaller than counts of affected questions because a font substitution changes both labels in a single image.
+
+For a fixed collection let $u$ be charts with one correct answer and $b$ those with two. Then $Q=2b+u$. The publisher comparison moves $u$ from $59-48=11$ to $66-56=10$. Charts with neither correct fall from eight to five. That reconstruction checks the internal consistency of question and chart counts without assuming the same charts changed in each direction.
+
+\subsection{Chart-level reader comparisons by original split}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\dimexpr\linewidth-63pt\relax}>{\raggedright\arraybackslash}p{0.13\dimexpr\linewidth-63pt\relax}>{\raggedright\arraybackslash}p{0.12\dimexpr\linewidth-63pt\relax}>{\raggedright\arraybackslash}p{0.1\dimexpr\linewidth-63pt\relax}>{\raggedright\arraybackslash}p{0.13\dimexpr\linewidth-63pt\relax}>{\raggedright\arraybackslash}p{0.1\dimexpr\linewidth-63pt\relax}>{\raggedright\arraybackslash}p{0.11\dimexpr\linewidth-63pt\relax}>{\raggedright\arraybackslash}p{0.14\dimexpr\linewidth-63pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Split & \bfseries\color{Teal} Reader & \bfseries\color{Teal} Charts & \bfseries\color{Teal} Both & \bfseries\color{Teal} Neither & \bfseries\color{Teal} Fixes & \bfseries\color{Teal} Losses & \bfseries\color{Teal} Exact p \\
+\midrule
+test & Hybrid & 59 & 51 & 1 & 7 & 0 & 0.0156 \\
+test & Direct & 59 & 48 & 0 & 8 & 3 & 0.2266 \\
+validation & Hybrid & 37 & 33 & 3 & 1 & 0 & 1.0000 \\
+validation & Direct & 37 & 33 & 1 & 3 & 0 & 0.2500 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+The reference in each row is OCR. Both and neither refer to joint correctness of the two readers on the same chart. A fix changes a chart from incomplete to fully correct. A loss does the reverse. Exact probabilities condition on discordant charts under independent fair orientations. Multiple readers and splits are descriptive comparisons and no extra correction set is created by this calculation.
+
+The hybrid policy improves seven test charts without a regression but improves only one validation chart. The direct model repairs eight test charts and loses three. This difference in the pattern of substitutions disappears from an average over all questions. A new study should group charts by publisher or template before separating development from evaluation.
+
+\section{Resolving pixel ties without reading an unrelated number}
+
+The recorded extrema routine requires exactly four finite positive lengths. For each extremum, a unique geometric slot is immediately available. A tie can consult printed numbers only when all four numeric observations are present, carry one common unit and have finite positive magnitudes. Denote the pixel lengths by $l_i$ and the corresponding printed values by $v_i$. The routine estimates scale $s$ by the median of $l_i/v_i$ and tests
+
+\mathline{\max_i |s v_i-l_i|\leq1.1,\qquad (l_i-l_j)(v_i-v_j)\geq0\quad\hbox{for every pair }i,j .}
+
+The first check enforces pixel consistency with a linear scale through zero. The second rules out any reversed order among unequal lengths. Neither alone identifies the winner among ties. A unique numerical extremum must also point into the tied geometric set.
+
+As a constructed example, take lengths $(20,20,13,8)$ and values $(20.2,19.8,13,8)$. The middle two scale ratios are both one. Absolute discrepancies are at most 0.2 pixels and all pairwise products are nonnegative. The printed numbers identify the first slot. Interchanging the last two printed values instead creates a negative product for that pair, so the numbers cannot safely break the tie. A truncated axis with a nonzero intercept can fail the scale test even when all pairwise ranks agree.
+
+These checks distinguish three errors in a replay. A wrong endpoint changes the candidate slot. A displaced text crop changes character recognition at a correct slot. A bad association attaches an accurately read character to a different bar. Recording the estimated lengths, chosen slot and paired text bounds before final decoding makes the three mechanisms separable.
+
+\section{Recovering the number of partially correct charts}
 
 For a reader, let $n_j$ count charts with $j$ correct answers, $M$ count all charts and $C$ count correct answers. The scorecard supplies $n_2$ and $C$. Each chart contributes a maximum and a minimum question.
 
@@ -127,33 +209,27 @@ Direct & 3 & 1 \\
 
 The direct reader's extra answer coincides with one additional partially correct chart in aggregate. It also has one fewer complete failure. No paired identity between these two changes follows from the totals. Compare by chart ID to recover the transitions.
 
-\chaptertitle{04\quad VERIFICATION}{Recovering the paired information}
+
+
+\section{Reproducing the comparison}
 
 \kicker{Audit unit\quad four-bar chart}
 
 Check the physical unit of every axis label before fixing the eligible chart set. Reconstruct the two answer bits in the same chart order, compare both-correct flags and confirm the number of invoked model calls. Bootstrap charts as pairs of questions.
 
-\sub{Statistical considerations}
-
-For two binary outcomes measured on the same eligible units, let $g$ count changes from failure to success and $l$ changes from success to failure. Define $D_i$ as candidate success minus reference success. Under independent pairs the sample mean and its estimated variance are
-
-\mathline{\bar D=\frac{g-l}{n},\qquad \widehat{\operatorname{Var}}(\bar D)=\frac{g+l-n\bar D^2}{n(n-1)}\quad(n>1).}
-
-Each discordance contributes one squared difference and each agreement contributes zero. Centering these squares and dividing by the sample degrees of freedom gives the variance formula. Marginal success totals recover the numerator of the mean, but generally leave $g+l$ unknown.
-
-Retain tied failures in the denominator. When records share an underlying source, sum paired changes within that source before assessing uncertainty. An exact sign comparison assumes independent orientations under its null. A test on a selected subset answers a narrower question than a comparison across all scheduled cases.
-
 \sub{Replay}
 
 Run {\small\texttt{./\allowbreak{}g3 scorecards}}. Group by cohort and chart ID before requiring both answers. Verify calls and paired changes from the archived rows. The four-choice retention panel is a separate evaluation. Its 20 repeated fits cannot be counted as independent chart samples.
 
-\chaptertitle{05\quad SOURCES}{Evidence and references}
 
-\sub{vlm-forge-relation}
 
-{\small\sffamily\color{Muted}The repository links below identify the evidence revision. The additional calculations on pages 2 and 3 use the stated inputs and assumptions.\par}
+\section{Study records and references}
+
+\subsection{Source files at the evidence revision}
 
 \begingroup\small\raggedright
+
+
 
 \entry{R1}{\href{https://github.com/ReviveCoding/vlm-forge-relation/blob/ac650495463ccb1c131fd02f431869e975944c9a/README.md}{Project documentation}}
 
@@ -165,13 +241,29 @@ Run {\small\texttt{./\allowbreak{}g3 scorecards}}. Group by cohort and chart ID 
 
 \entry{R5}{\href{https://github.com/ReviveCoding/vlm-forge-relation/blob/ac650495463ccb1c131fd02f431869e975944c9a/results/reference_v2/font_permutations.csv}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}font\_\allowbreak{}permutations.csv}}
 
+
+
+\entry{E1}{\href{https://github.com/ReviveCoding/vlm-forge-relation/blob/ac650495463ccb1c131fd02f431869e975944c9a/results/reference_v2/publisher_scores.csv}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}publisher\_\allowbreak{}scores.csv}}
+
+\entry{E2}{\href{https://github.com/ReviveCoding/vlm-forge-relation/blob/ac650495463ccb1c131fd02f431869e975944c9a/scripts/study/binding.py}{scripts/\allowbreak{}study/\allowbreak{}binding.py}}
+
+\entry{E3}{\href{https://github.com/ReviveCoding/vlm-forge-relation/blob/ac650495463ccb1c131fd02f431869e975944c9a/scripts/study/reading.py}{scripts/\allowbreak{}study/\allowbreak{}reading.py}}
+
 \endgroup
 
-\sub{Methods and data}
+\subsection{Methods and data}
+
+
 
 ChartQA [M1] supplies the visual reasoning context. Matched outcomes [M2] should be formed by chart. Deferring recognition [M3] is limited to blanks in the measured hybrid, which explains why an incorrect nonblank label bypasses the model.
 
+
+
+\textsf{\color{Teal}[S1]} Paired inference uses one joint outcome per chart to retain dependence between the two questions.
+
 \begingroup\small\raggedright
+
+
 
 \entry{M1}{\href{https://arxiv.org/abs/2203.10244}{Ahmed Masry et al. (2022). ChartQA: A Benchmark for Question Answering about Charts with Visual and Logical Reasoning. arXiv 2203.10244.}}
 
@@ -179,9 +271,15 @@ ChartQA [M1] supplies the visual reasoning context. Matched outcomes [M2] should
 
 \entry{M3}{\href{https://doi.org/10.1109/TIT.1970.1054406}{C. K. Chow (1970). On optimum recognition error and reject tradeoff. IEEE Transactions on Information Theory. 10.1109/TIT.1970.1054406}}
 
+
+
+\entry{S1}{\href{https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm}{National Institute of Standards and Technology. Dataplot reference manual. Sign test.}}
+
 \endgroup
 
-\vfill\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+\medskip\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+
+
 
 {\small\sffamily\href{https://github.com/ReviveCoding/vlm-forge-relation}{ReviveCoding / vlm-forge-relation}\par}
 
